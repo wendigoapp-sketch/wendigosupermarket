@@ -154,9 +154,9 @@ function VenderContent() {
     const timer = setTimeout(async () => {
       if (!isMounted) return;
       try {
-        const { Html5Qrcode } = await import('html5-qrcode');
+        // Html5Qrcode ya solicita el permiso y abre la cámara.
+        // No llamar antes a getUserMedia(), porque deja otro stream abierto.
         if (!document.getElementById("reader-pos")) return;
-        try { await navigator.mediaDevices.getUserMedia({ video: true }); } catch (err) { return; }
 
         scanner = new Html5Qrcode("reader-pos");
         await scanner.start(
@@ -244,7 +244,7 @@ function VenderContent() {
   async function confirmar() {
     if (!usuario || !empresa || !sucursalActiva || !turno || carrito.length === 0) return;
     setConfirmando(true);
-    
+
     try {
       const venta = await DataAdapter.crearVenta({
         empresa_id: empresa.id,
@@ -275,7 +275,7 @@ function VenderContent() {
       ticket += `Cajero: ${usuario?.nombre}\n`;
       ticket += `--------------------------------\n`;
       ticket += `Cant  Producto           Total\n`;
-      
+
       carrito.forEach((item) => {
         const nombreCorto = item.nombre.substring(0, 15).padEnd(15, ' ');
         const totalItem = (item.precio_unitario * item.cantidad).toFixed(2);
@@ -292,7 +292,7 @@ function VenderContent() {
 
       // 👈 FORZAMOS UN "RESPIRO" ANTES DE IMPRIMIR
       await new Promise(resolve => setTimeout(resolve, 100)); 
-      
+
       // Enviamos a RawBT
       const rawbtUrl = `rawbt:${encodeURIComponent(ticketDuplicado)}`;
       window.location.href = rawbtUrl;
@@ -301,7 +301,7 @@ function VenderContent() {
       setVentaExitosa(venta);
       setCarrito([]);
       setBusqueda('');
-      
+
       setInventario(await DataAdapter.listarInventario(empresa.id, sucursalActiva.id));
     } catch (error: any) {
       alert("Error al confirmar venta: " + error.message);
@@ -452,7 +452,7 @@ function VenderContent() {
               <p className="text-sm text-muted-foreground">
                 {(ventaExitosa as any).numero_venta || (ventaExitosa as any).numero || 'Ticket'} · {medioPagoLabel((ventaExitosa as any).metodo_pago || (ventaExitosa as any).medio_pago || 'efectivo')}
               </p>
-              
+
               <Button 
                 variant="outline"
                 className="w-full"
