@@ -306,21 +306,22 @@ export const DataAdapter = {
     })) as Producto[];
   },
   async crearProducto(datos: any): Promise<Producto> {
-    const payload = {
-      empresa_id: datos.empresa_id,
-      categoria_id: datos.categoria_id || null,
-      nombre: datos.nombre,
-      descripcion: datos.descripcion,
-      codigo_interno: datos.sku,
-      precio_compra: datos.precio_costo,
-      precio_venta: datos.precio_venta,
-      unidad_medida: datos.unidad || 'unidad',
-      activo: true,
-    };
-    const { data, error } = await supabase.from('productos').insert([payload]).select().single();
-    if (error) { alert("Error al crear producto: " + error.message); throw new Error(error.message); }
-    return { ...data, sku: data.codigo_interno, precio_costo: data.precio_compra, unidad: data.unidad_medida } as Producto;
-  },
+  const payload = {
+    empresa_id: datos.empresa_id,
+    categoria_id: datos.categoria_id || null,
+    nombre: datos.nombre,
+    descripcion: datos.descripcion,
+    codigo_interno: datos.sku,
+    codigo_barras: datos.codigo_barras || null,
+    precio_compra: datos.precio_costo,
+    precio_venta: datos.precio_venta,
+    unidad_medida: datos.unidad || 'unidad',
+    activo: true,
+  };
+  const { data, error } = await supabase.from('productos').insert([payload]).select().single();
+  if (error) { alert("Error al crear producto: " + error.message); throw new Error(error.message); }
+  return { ...data, sku: data.codigo_interno, precio_costo: data.precio_compra, unidad: data.unidad_medida } as Producto;
+},
   async listarCategorias(empresaId: string): Promise<Categoria[]> {
     const { data, error } = await supabase.from('categorias').select('*').eq('empresa_id', empresaId);
     if (error) { console.error(error); return []; }
