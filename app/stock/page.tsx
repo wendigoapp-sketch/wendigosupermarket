@@ -2,6 +2,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Html5Qrcode } from 'html5-qrcode';
 import { AlertTriangle, Box, Camera, Minus, PackageSearch, Plus, Search, Mic, MicOff, Loader2 } from 'lucide-react';
 import { DataAdapter } from '@/lib/wendigo/data-adapter';
 import { useSesion } from '@/lib/wendigo/sesion-context';
@@ -82,7 +83,7 @@ function StockContent() {
   const [escuchando, setEscuchando] = useState(false);
   const [fotoFile, setFotoFile] = useState<File | null>(null);
   const [productoEditando, setProductoEditando] = useState<Producto | null>(null);
-  const scannerRef = useRef<any>(null);
+  const scannerRef = useRef<Html5Qrcode | null>(null);
   const codigoProcesadoRef = useRef(false);
 
   const [form, setForm] = useState(formularioVacio);
@@ -169,12 +170,14 @@ function StockContent() {
     }
   };
 
-  // EFECTO ESCÁNER CON ZXING
+  // EFECTO ESCÁNER CON HTML5QRCODE (IGUAL QUE CAJA)
   useEffect(() => {
     if (!scannerOpen) return;
 
     let isMounted = true;
-    let controls: any = null;
+    let scanner: Html5Qrcode | null = null;
+    let lastCode = '';
+    let lastTime = 0;
 
     codigoProcesadoRef.current = false;
 
@@ -182,32 +185,47 @@ function StockContent() {
       if (!isMounted) return;
 
       try {
-        const { BrowserMultiFormatReader } = await import('@zxing/browser');
-        const videoElement = document.getElementById('reader') as HTMLVideoElement;
+        const reader = document.getElementById('reader');
+        if (!reader) return;
 
-        if (!videoElement || videoElement.offsetWidth === 0) return;
+        scanner = new Html5Qrcode('reader');
 
-        const codeReader = new BrowserMultiFormatReader();
+        await scanner.start(
+          { facingMode: 'environment' },
+          {
+            fps: 10,
+            qrbox: { width: 250, height: 250 },
+          },
+          (decodedText) => {
+            if (!isMounted || codigoProcesadoRef.current) return;
 
-        controls = await codeReader.decodeFromVideoDevice(
-          undefined,
-          videoElement,
-          (result: any) => {
-            if (!result || !isMounted || codigoProcesadoRef.current) return;
+            const now = Date.now();
+            const codigo = decodedText.trim();
+
+            if (codigo === lastCode && now - lastTime < 1500) return;
+
+            lastCode = codigo;
+            lastTime = now;
 
             codigoProcesadoRef.current = true;
             playBeep();
 
-            const codigo = result.getText();
-            if (controls) controls.stop();
-
             void procesarCodigo(codigo);
-          }
+          },
+          () => {}
         );
 
-        scannerRef.current = controls;
+        if (!isMounted) {
+          await scanner.stop();
+          await scanner.clear();
+          return;
+        }
+
+        scannerRef.current = scanner;
+
       } catch (err) {
         console.error('Error al iniciar el escáner:', err);
+
         if (isMounted) {
           toast({
             title: 'No se pudo iniciar la cámara',
@@ -216,15 +234,19 @@ function StockContent() {
           });
         }
       }
-    }, 500);
+    }, 300);
 
     return () => {
       isMounted = false;
       clearTimeout(timer);
 
-      if (controls) controls.stop();
-      if (scannerRef.current) {
-        scannerRef.current.stop();
+      const activo = scannerRef.current;
+
+      if (activo) {
+        void activo.stop()
+          .then(() => activo.clear())
+          .catch(() => {});
+
         scannerRef.current = null;
       }
     };
@@ -536,12 +558,9 @@ function StockContent() {
             </DialogTitle>
             <DialogDescription className="sr-only">Escáner</DialogDescription>
           </DialogHeader>
-          <video
+          <div
             id="reader"
-            className="w-full aspect-video rounded-lg bg-black object-cover"
-            autoPlay
-            muted
-            playsInline
+            className="w-full aspect-square overflow-hidden rounded-lg bg-black"
           />
         </DialogContent>
       </Dialog>
